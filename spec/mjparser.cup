@@ -1,0 +1,377 @@
+package rs.ac.bg.etf.pp1;
+import java_cup.runtime.*;
+import org.apache.log4j.*;
+import rs.ac.bg.etf.pp1.ast.*;
+
+parser code {:
+
+	boolean errorDetected;
+	
+	Logger log = Logger.getLogger(getClass());
+   
+   
+    // slede redefinisani metodi za prijavu gresaka radi izmene teksta poruke
+     
+    public void report_fatal_error(String message, Object info) throws java.lang.Exception {
+      done_parsing();
+      report_error(message, info);
+    }
+  
+    public void syntax_error(Symbol cur_token) {
+        report_error("\nSintaksna greska", cur_token);
+    }
+  
+    public void unrecovered_syntax_error(Symbol cur_token) throws java.lang.Exception {
+        report_fatal_error("Fatalna greska, parsiranje se ne moze nastaviti", cur_token);
+    }
+
+    public void report_error(String message, Object info) {
+    	errorDetected = true;
+    	StringBuilder msg = new StringBuilder(message); 
+    	if (info instanceof Symbol)
+            msg.append (" na liniji ").append(((Symbol)info).left);
+        log.error(msg.toString());
+    }
+
+
+:}
+
+init with {:
+	errorDetected = false;
+:}
+
+scan with {:
+	Symbol s = this.getScanner().next_token();
+	if (s != null && s.value != null) 
+		log.info(s.toString() + " " + s.value.toString());
+	return s;
+:}
+
+terminal PROG, OPENCURLY, CLOSECURLY, CONST, EQUAL, SEMI, COMA, OPENSQUARE, CLOSESQUARE, 
+ENUM, VOID, OPENROUND, CLOSEROUND, IF, BREAK, CONT, RETURN, READ, PRINT, SWITCH, FOR, CASE, INC, DEC, 
+ELSE, DEQUAL, NOTEQUAL, GRATER, LES, GRATEREQUAL, LESEQUAL, PLUS, MIN, MUL, DIV, MOD, COLON, 
+DOT, LENGTH, NEW, OR, AND, QUESTION;
+terminal Integer NUMBER, BOOL; 
+terminal String IDENT;
+terminal Character CHARACTER;
+
+nonterminal Program, ConVarEnumList, MethodDeclList, ConstDeclList, VarDeclList, EnumDecl, ConstDecl, Constant, ConDeclAnother, VarDecl, VarDeclAnother, ConstIdent, ConstIdentAnother, 
+FormList, VarDeclListTwo, StatementList, FormPars, Square, TypeIdentSquare, Statement, DesignatorStatement, StatementElse, Assingop, 
+Relop, Addop, Mulop, ActParsList, ActPars, ActParsAnother, 
+NumberList, CaseList, DesignatorStatementList, Unary, MethodDecl, 
+FormParsAnother, ProgramName, EnumName, ActParsListDodatno, SwitchStart, ForStart, ElseStart, IfStart, 
+OrStart, CaseListAnother, CaseStart, ExprEnd, CondStart, EndCond, EndSt, TernaryStart, TernarySeparate;
+nonterminal rs.etf.pp1.symboltable.concepts.Struct Factor, FactorReal, Term, Expr, AddopTermList, ConditionList, Condition, CondFact, CondTerm, Type;
+nonterminal rs.etf.pp1.symboltable.concepts.Obj Designator, DesignatorMore, DesignatorName, TypeVoid;
+
+precedence left ELSE;
+
+Program ::= (Program) PROG ProgramName ConVarEnumList OPENCURLY MethodDeclList CLOSECURLY;
+
+ProgramName ::= (ProgramName) IDENT;
+
+ConVarEnumList ::=  (ConVarEnumList_Const) ConVarEnumList ConstDeclList
+					|
+					(ConVarEnumList_Var) ConVarEnumList VarDeclList
+					|
+					(ConVarEnumList_Enum) ConVarEnumList EnumDecl
+					|
+					(ConVarEnumList_e) /* epsilon */
+					;
+
+ConstDeclList ::= (ConstDeclList) CONST Type ConstDecl ConDeclAnother SEMI; 
+
+ConstDecl ::= (ConstDecl) IDENT EQUAL Constant;
+
+ConDeclAnother ::= 	(ConDeclAnother_List) ConDeclAnother COMA ConstDecl
+					|
+					(ConDeclAnother_e) /* epsilon */
+					;
+
+Constant ::= (Constant_Number) NUMBER
+			 |
+			 (Constant_Character) CHARACTER
+			 |
+			 (Constant_Bool) BOOL
+			 ;
+
+VarDeclList ::= (VarDeclList) Type VarDecl VarDeclAnother SEMI;
+
+VarDecl ::= (VarDecl_i) IDENT
+			|
+			(VarDecl_Square) IDENT OPENSQUARE CLOSESQUARE
+			;
+	
+
+
+VarDeclAnother ::= 	(VarDeclAnother_List) VarDeclAnother COMA VarDecl
+					|
+					(VarDeclAnother_e) /* epsilon */
+					;
+
+EnumDecl ::= (EnumDecl) EnumName OPENCURLY ConstIdentAnother CLOSECURLY;
+
+EnumName ::= (EnumName) ENUM IDENT;
+
+
+ConstIdent ::= 	(ConstIdent_i) IDENT
+				|
+				(ConstIdent_equal)  IDENT EQUAL NUMBER
+				;
+
+ConstIdentAnother ::= 	(ConstIdentAnother_List) ConstIdentAnother COMA ConstIdent
+						|
+						(ConstIdentAnother_e) ConstIdent
+						;
+	
+	
+MethodDeclList ::= (MethodDeclList_list) MethodDeclList MethodDecl
+					|
+					(MethodDeclList_e)	/* epsilon */	
+					;
+							
+MethodDecl ::= (MethodDecl) TypeVoid OPENROUND FormList CLOSEROUND VarDeclListTwo OPENCURLY StatementList CLOSECURLY;
+
+FormList ::= 	(FormList_pars) FormPars FormParsAnother
+				| 
+				(FormList_e) /* epsilon */
+				;
+
+FormParsAnother ::= (FormParsAnother_coma) FormParsAnother COMA TypeIdentSquare
+					|
+					(FormParsAnother_e) /* epsilon */
+					;
+
+FormPars ::= 	(FormPars_list) TypeIdentSquare;
+
+TypeIdentSquare ::= (TypeIdentSquare) Type IDENT Square;
+
+
+Square ::= 	(Square_s) OPENSQUARE CLOSESQUARE
+			|
+			(Square_e)  /* epsilon */
+			;
+
+
+VarDeclListTwo ::= 	(VarDeclListTwo_e) /* epsilon */
+					|
+					(VarDeclListTwo_list) VarDeclListTwo VarDeclList
+					;
+
+StatementList ::= 	(StatementList_list) StatementList Statement
+					|
+					(StatementList_e) /* epsilon */
+					;
+
+
+TypeVoid ::= 	(TypeVoid_Type) Type IDENT
+				|
+				(TypeVoid_Void) VOID IDENT
+				;
+
+Type ::= (Type) IDENT;
+
+Statement ::= 	(Statement_Designator) DesignatorStatement SEMI
+				|
+				(Statement_IF) IF IfStart OPENROUND Condition CLOSEROUND Statement StatementElse
+				|
+				(Statement_BREAK) BREAK SEMI
+				|
+				(Statement_CONT) CONT SEMI
+				|
+				(Statement_RET1) RETURN SEMI
+				|
+				(Statement_RET) RETURN Expr SEMI
+				|
+				(Statement_READ) READ OPENROUND Designator CLOSEROUND SEMI
+				|
+				(Statement_PRINT) PRINT OPENROUND Expr NumberList CLOSEROUND SEMI
+				|
+				(Statement_SWITCH) SwitchStart SWITCH OPENROUND Expr CLOSEROUND ExprEnd OPENCURLY CaseList CLOSECURLY
+				|
+				(Statement_FOR) ForStart FOR OPENROUND DesignatorStatementList SEMI CondStart ConditionList EndCond SEMI DesignatorStatementList CLOSEROUND EndSt Statement
+				|
+				(Statement_CURLY) OPENCURLY StatementList CLOSECURLY
+				;
+OrStart ::= (OrStart) /* epsilon */ ;
+IfStart ::= (IfStart) /* epsilon */ ;
+ForStart ::= (ForStart) /* epsilon */;
+SwitchStart ::=(SwitchStart) /* epsilon */;
+ExprEnd ::=(ExprEnd) /* epsilon */;
+CondStart ::=(CondStart) /* epsilon */;
+EndCond ::=(EndCond) /* epsilon */;
+EndSt ::=(EndSt) /* epsilon */;
+
+DesignatorStatement ::= (DesignatorOperation_EQ) Designator Assingop Expr
+						|
+						(DesignatorOperation_error) error:e
+						{: parser.report_error("Oporavak od greske u DS. Linija: " + eleft, null); :}
+						|
+						(DesignatorOperation_LIST)Designator OPENROUND ActParsList CLOSEROUND
+						|
+						(DesignatorOperation_INC)Designator INC
+						|
+						(DesignatorOperation_DEC)Designator DEC
+						;
+
+ActParsList ::= (ActParsList_A) ActParsListDodatno ActPars ActParsAnother
+				|
+				(ActParsList_e) ActParsListDodatno
+				;
+
+ActParsAnother ::= 	(ActParsAnother_list) COMA ActPars ActParsAnother
+					|
+					(ActParsAnother_e) /* epsilon */
+					;
+					
+ActPars ::= (ActPars) Expr;
+
+ActParsListDodatno ::= (ActParsListDodatno) /* epsilon */;
+
+StatementElse ::= 	(StatementElse_else) ELSE ElseStart Statement
+					|
+					(StatementElse_e) /* epsilon */
+					;
+					
+ElseStart ::= (ElseStart) /* epsilon */ ;		
+					
+NumberList ::= 	(NumberList_COMA) COMA NUMBER
+				|
+				(NumberList_e) /* epsilon */
+				;
+
+CaseList ::= 	(CaseList_case) CaseListAnother CASE NUMBER COLON CaseStart StatementList;
+				
+CaseListAnother ::= (CaseListAnother_case) CaseListAnother CASE NUMBER COLON CaseStart StatementList
+					|
+					(CaseListAnother_e) /* epsilon */;
+					
+CaseStart ::= (CaseStart) /* epsilon */;				
+
+DesignatorStatementList ::= 	(DesignatorStatementList_d) DesignatorStatement
+								|
+								(DesignatorStatementList_e) /* epsilon */
+								;
+
+
+
+Designator ::= (Designator_simple) IDENT
+				|
+				(Designator_elem) DesignatorName OPENSQUARE Expr CLOSESQUARE
+				|
+				(Designator_enum) DesignatorName DOT IDENT
+				|
+				(Designato_len) DesignatorName DOT LENGTH
+				;
+
+DesignatorName ::= (DesignatorName) IDENT;
+
+
+
+
+ConditionList ::= 	(ConditionList_c) Condition
+					|
+					(ConditionList_e)  /* epsilon */
+					;
+
+
+Condition ::= 	(Condition_or) Condition OR OrStart CondTerm
+            	| 
+            	(Condition_c) CondTerm
+            	;
+
+
+CondTerm ::= 	(CondTerm_and) CondTerm AND CondFact
+           		| 
+           		(CondTerm_c) CondFact
+           		;
+
+
+
+
+/*DODATO DA NE BI BILO KONFILAKATA AddopTermList*/
+
+CondFact ::=  	(CondFact_rel) AddopTermList Relop AddopTermList
+    			|
+      			(CondFact_simple) AddopTermList
+    			;
+
+Factor ::= (Factor) Unary FactorReal;
+
+Unary ::= 	(Unary_m) MIN
+			|
+			(Unary_e) /* epsilon */
+			;
+
+FactorReal ::= 	(Factor_Designator) Designator
+         		|
+         		(Factor_FuncCall) Designator OPENROUND ActParsList CLOSEROUND
+         		| 
+         		(Factor_Num) NUMBER
+         		| 
+         		(Factor_Char) CHARACTER
+         		| 
+         		(Factor_Bool) BOOL
+         		| 
+         		(Factor_NewArray) NEW Type OPENSQUARE Expr CLOSESQUARE
+         		| 
+         		(Factor_Paren) OPENROUND Expr CLOSEROUND
+         		;
+
+
+
+Expr ::= 	(Expr_term) AddopTermList
+			|
+			(Expr_q) Condition QUESTION Expr TernarySeparate COLON Expr
+			;
+			
+TernarySeparate ::= (TernarySeparate) /* epsilon */;			
+			
+
+AddopTermList ::= 	(AddopTermList_list) AddopTermList Addop Term
+					|
+					(AddopTermList_term) Term
+					;
+					
+Term ::= 	(Term_f) Factor
+			|
+			(Term_m) Term Mulop Factor
+			;
+
+
+Assingop ::= (Assignop) EQUAL;
+
+Relop ::= 	(Relop_1) DEQUAL
+			|
+			(Relop_2) NOTEQUAL
+			|
+			(Relop_3) GRATER
+			|
+			(Relop_4) GRATEREQUAL
+			|
+			(Relop_5) LES
+			|
+			(Relop_6) LESEQUAL
+			;
+
+Addop ::= 	(Addop_1) PLUS
+			|
+			(Addop_2) MIN
+			;
+
+Mulop ::= 	(Mulop_1) MUL
+			|
+			(Mulop_2) DIV
+			|
+			(Mulop_3) MOD
+			;
+
+
+
+
+
+
+
+
+
+			

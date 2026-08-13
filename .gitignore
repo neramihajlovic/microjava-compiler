@@ -1,0 +1,8 @@
+bin/
+logs/
+.metadata/
+.settings/
+
+*.class
+*.log
+*.obj
